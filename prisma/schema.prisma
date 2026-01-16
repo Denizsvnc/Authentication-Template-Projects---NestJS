@@ -1,0 +1,91 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+model User {
+  id          String  @id @default(uuid())
+  email       String  @unique @db.VarChar(50)
+  password    String  @db.VarChar(64)
+  isActive    Boolean @default(true) @map("is_active")
+  firstName   String  @db.VarChar(50) @map("first_name")
+  lastName    String  @db.VarChar(50) @map("last_name")
+  phoneNumber String? @db.VarChar(20) @map("phone_number")
+
+  createdAt DateTime @default(now()) @map("created_at")
+  updatedAt DateTime @updatedAt @map("updated_at")
+
+  // İlişkiler: Bir kullanıcının birden fazla rolü olabilir
+  userRoles UserRole[]
+
+  @@map("users")
+}
+
+model Role { // İsim 'Roles' yerine tekil 'Role' yapıldı
+  id       String  @id @default(uuid())
+  roleName String  @unique @map("role_name") @db.VarChar(20)
+  isActive Boolean @default(true) @map("is_active")
+  
+  // created_by bir ID değildir, sadece kimin oluşturduğunu tutan bir String'dir
+  createdBy String  @map("created_by") 
+
+  createdAt DateTime @default(now()) @map("created_at")
+  updatedAt DateTime @updatedAt @map("updated_at")
+
+  // İlişkiler
+  userRoles      UserRole[]
+  rolePrivileges RolePrivilege[]
+
+  @@map("roles")
+}
+
+// Ara Tablo (Many-to-Many Çözümü)
+model UserRole {
+  id     String @id @default(uuid())
+  
+  // Foreign Key Tanımları (Burada @id OLMAZ)
+  userId String @map("user_id")
+  roleId String @map("role_id")
+
+  // Prisma İlişki Bağlantıları (Veritabanında kolon oluşturmaz, kodda link sağlar)
+  user User @relation(fields: [userId], references: [id])
+  role Role @relation(fields: [roleId], references: [id])
+
+  createdAt DateTime @default(now()) @map("created_at")
+  updatedAt DateTime @updatedAt @map("updated_at")
+
+  @@map("user_roles")
+}
+
+model RolePrivilege { // 'Role_Privileges' yerine CamelCase/PascalCase
+  id         String @id @default(uuid())
+  
+  roleId     String @map("role_id")
+  role       Role   @relation(fields: [roleId], references: [id])
+  
+  permission String @db.VarChar(100)
+  createdBy  String @map("created_by")
+
+  createdAt DateTime @default(now()) @map("created_at")
+  updatedAt DateTime @updatedAt @map("updated_at")
+
+  @@map("role_privileges")
+}
+
+model AuditLog { // 'AuditLogs' yerine Tekil 'AuditLog'
+  id       String @id @default(uuid())
+  level    String
+  email    String
+  location String
+  procType String @map("proc_type")
+  log      String
+
+  createdAt DateTime @default(now()) @map("created_at")
+  updatedAt DateTime @updatedAt @map("updated_at")
+
+  @@map("audit_logs")
+}
